@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Ambiental</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
+        .card { border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        .temp-display { font-size: 4rem; font-weight: bold; }
+        .log-box { max-height: 300px; overflow-y: auto; background: #f8f9fa; border-radius: 10px; padding: 15px; font-family: monospace; }
+    </style>
+</head>
+<body class="text-white">
+    <div class="container py-5">
+        <h1 class="text-center mb-4">🌡️ Dashboard de Monitoreo Ambiental</h1>
+        
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card p-4 text-dark">
+                    <h5>Temperatura Actual</h5>
+                    <div class="temp-display text-center" id="currentTemp">--°C</div>
+                    <div class="progress mt-3">
+                        <div class="progress-bar" id="tempBar" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card p-4 text-dark">
+                    <h5>Estado del Sistema</h5>
+                    <ul class="list-group">
+                        <li class="list-group-item d-flex justify-content-between">
+                            Nodo IaaS <span class="badge bg-success" id="iaasStatus">Online</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            Plataforma PaaS <span class="badge bg-success">Activo</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            Integración SaaS <span class="badge bg-warning" id="saasStatus">Pendiente</span>
+                        </li>
+                    </ul>
+                    <button class="btn btn-primary mt-3" onclick="refreshData()">Actualizar</button>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card p-4 text-dark">
+                    <h5>Configuración Webhook</h5>
+                    <input type="text" class="form-control mb-2" id="webhookUrl" placeholder="https://hook.make.com/...">
+                    <button class="btn btn-success w-100" onclick="saveWebhook()">Guardar</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card p-4 text-dark">
+                    <h5>Logs del Sistema</h5>
+                    <div class="log-box" id="logs">Esperando datos...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let webhookUrl = localStorage.getItem('webhookUrl') || '';
+        document.getElementById('webhookUrl').value = webhookUrl;
+        
+        function saveWebhook() {
+            webhookUrl = document.getElementById('webhookUrl').value;
+            localStorage.setItem('webhookUrl', webhookUrl);
+            document.getElementById('saasStatus').textContent = 'Configurado';
+            document.getElementById('saasStatus').className = 'badge bg-success';
+            addLog('Webhook configurado: ' + webhookUrl.substring(0, 30) + '...');
+        }
+        
+        function addLog(msg) {
+            const logs = document.getElementById('logs');
+            const time = new Date().toLocaleTimeString();
+            logs.innerHTML = `<div>[${time}] ${msg}</div>` + logs.innerHTML;
+        }
+        
+        function refreshData() {
+            const temp = (15 + Math.random() * 20).toFixed(1);
+            document.getElementById('currentTemp').textContent = temp + '°C';
+            
+            const pct = ((temp - 15) / 20) * 100;
+            const bar = document.getElementById('tempBar');
+            bar.style.width = pct + '%';
+            bar.className = 'progress-bar ' + (temp > 30 ? 'bg-danger' : temp < 20 ? 'bg-info' : 'bg-success');
+            
+            addLog(`Temperatura actualizada: ${temp}°C`);
+            
+            if (webhookUrl) {
+                fetch(webhookUrl, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({temperatura: parseFloat(temp), timestamp: new Date().toISOString()})
+                }).catch(e => addLog('Error webhook: ' + e.message));
+            }
+        }
+        
+        setInterval(refreshData, 5000);
+        refreshData();
+    </script>
+</body>
+</html>
